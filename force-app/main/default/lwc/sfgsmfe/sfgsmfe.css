@@ -1,0 +1,68 @@
+/* Styles for the Lightning Web Component */
+
+h1 {
+    color: #42b883;
+    /* Vue's brand green */
+    font-family: sans-serif;
+    text-align: center;
+}
+
+p {
+    text-align: center;
+}
+
+button {
+    background-color: #1473e6;
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+button:hover {
+    background-color: #0d66d0;
+}
+
+.experience-selector-root {
+    width: 80%;
+    height: 80%;
+    margin: auto;
+    border-radius: 12px;
+    border: none;
+}
+
+.experience-selector-result {
+    font-family: monospace;
+}
+
+/* styles.dialog from React */
+.dialog {
+    width: 80%;
+    height: 80%;
+    margin: auto;
+    border-radius: 12px;
+    border: none;
+}
+
+/* styles.result from React */
+.result {
+    font-family: monospace;
+    white-space: pre-wrap;
+    background-color: #f8f9fa;
+    border: 1px solid #e1e5e9;
+    border-radius: 4px;
+    padding: 12px;
+    font-size: 12px;
+    overflow-x: auto;
+    max-height: 400px;
+    overflow-y: auto;
+    margin-top: 1rem;
+}
+
+/* Container styles */
+.app-container {
+    padding: 20px;
+    min-height: 300px;
+}
