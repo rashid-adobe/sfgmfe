@@ -66,3 +66,25 @@ button:hover {
     padding: 20px;
     min-height: 300px;
 }
+
+.error {
+    color: #c23934;
+    margin: 8px 0;
+}
+
+.decoded-pre {
+    white-space: pre-wrap;
+    background: #fff7e6;
+    padding: 8px;
+    border-radius: 4px;
+    max-height: 300px;
+    overflow: auto;
+}
+
+.preview-container {
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 8px;
+    min-height: 120px;
+    background: #fff;
+}

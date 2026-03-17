@@ -1,12 +1,43 @@
 <template>
-    <!-- Main container matching React App.jsx structure -->
-    <div class="app-container">
-        <!-- Title matching React h1 with styles.title -->
-        <h1>Hello, this is Lightning Web Component with GenStudio Experience Selector!</h1>
-        <p>
-            <button onclick={openDialog}>Select a GenStudio Experience</button>
-        </p>
-        <dialog class="experience-selector-root" data-id="dialog"></dialog>
-        <pre class="experience-selector-result" data-id="result"></pre>
-    </div>
+  <div>
+    <p>
+      <button onclick={openDialog} class="slds-button slds-button_brand">Select a GenStudio Experience</button>
+    </p>
+    <dialog class="experience-selector-root" data-id="dialog"></dialog>
+
+    <div data-id="reactContainer" lwc:dom="manual"></div>
+
+    <template if:true={loadError}>
+      <div class="error">Error: {loadError}</div>
+    </template>
+
+    <template if:true={selectedJson}>
+      <div style="margin-top:8px;">
+        <button onclick={handleShowDecodedClick} class="slds-button slds-button_neutral">
+          {decodedButtonLabel}
+        </button>
+        <button onclick={handleShowPreviewClick} class="slds-button slds-button_brand" style="margin-left:8px;">
+          {previewButtonLabel}
+        </button>
+        <button onclick={handleCreateTemplateClick} class="slds-button slds-button_success" style="margin-left:8px;">
+          Create Email Template in Salesforce
+        </button>
+        <template if:true={isCreating}>
+          <lightning-spinner alternative-text="Creating template" size="small" style="margin-left:8px;"></lightning-spinner>
+        </template>
+      </div>
+    </template>
+
+    <template if:true={showDecoded}>
+      <h3 style="margin-top:12px;">Decoded HTML in Salesforce LWC</h3>
+      <div style="margin:8px 0;">
+        <pre class="decoded-pre">{decodedHtml}</pre>
+      </div>
+    </template>
+
+    <template if:true={showPreview}>
+      <h3 style="margin-top:12px;">HTML Preview in Salesforce LWC</h3>
+      <div data-id="htmlPreviewContainer" class="preview-container"></div>
+    </template>
+  </div>
 </template>

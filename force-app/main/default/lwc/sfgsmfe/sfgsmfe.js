@@ -1,9 +1,29 @@
 import { LightningElement, track } from 'lwc';
+import createEmailTemplate from '@salesforce/apex/EmailTemplateController.createEmailTemplate';
+import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
 export default class Sfgsmfe extends LightningElement {
     dialogRef;
-    resultRef;
     genStudioLoaded = false;
+
+    folderId = '00lgL000007Jivl';
+
+    @track loadError;
+    @track selectedJson = '';
+    @track decodedHtml = '';
+    @track showDecoded = false;
+    @track showPreview = false;
+    @track isCreating = false;
+
+    /** Stored raw experience for Create Email Template */
+    _selectedRaw = null;
+
+    get decodedButtonLabel() {
+        return this.showDecoded ? 'Hide decoded' : 'Show decoded';
+    }
+    get previewButtonLabel() {
+        return this.showPreview ? 'Hide preview' : 'Show HTML Preview';
+    }
 
     connectedCallback() {
         this.loadGenStudioScript();
@@ -11,68 +31,134 @@ export default class Sfgsmfe extends LightningElement {
 
     async loadGenStudioScript() {
         try {
-            // Load GenStudio UMD script directly from Adobe URL
             const script = document.createElement('script');
             script.src = 'https://experience.adobe.com/solutions/GenStudio-experience-selector-mfe/static-assets/resources/@genstudio/experience-selector/umd/standalone.js';
-            
             script.onload = () => {
                 this.genStudioLoaded = true;
+                this.loadError = null;
                 console.log('GenStudio UMD script loaded from Adobe URL');
-                console.log('GenStudioExperienceSelector available:', !!window.GenStudioExperienceSelector);
             };
-            
             script.onerror = () => {
+                this.loadError = 'Failed to load GenStudio script.';
                 console.error('Failed to load GenStudio from Adobe URL');
             };
-            
             document.head.appendChild(script);
         } catch (error) {
+            this.loadError = (error && error.message) ? error.message : 'Error loading GenStudio';
             console.error('Error loading GenStudio:', error);
         }
     }
 
     renderedCallback() {
-        // Set up DOM references after render
         if (!this.dialogRef) {
             this.dialogRef = this.template.querySelector('[data-id="dialog"]');
-            this.resultRef = this.template.querySelector('[data-id="result"]');
+        }
+        if (this.showPreview && this.decodedHtml) {
+            const container = this.template.querySelector('[data-id="htmlPreviewContainer"]');
+            if (container) {
+                const iframe = document.createElement('iframe');
+                iframe.setAttribute('title', 'HTML Preview');
+                iframe.srcdoc = this.decodedHtml;
+                iframe.style.width = '100%';
+                iframe.style.minHeight = '300px';
+                iframe.style.border = 'none';
+                container.innerHTML = '';
+                container.appendChild(iframe);
+            }
         }
     }
 
-onSelectionConfirmed = (experience) => {
-    this.dialogRef?.close();
-    this.resultRef.textContent = JSON.stringify(experience, null, 2);
-}
+    onSelectionConfirmed = (experience) => {
+        this.dialogRef?.close();
+        const raw = Array.isArray(experience) ? experience[0] : experience;
+        this._selectedRaw = raw;
+        this.selectedJson = JSON.stringify(raw, null, 2);
+        this.showDecoded = false;
+        this.showPreview = false;
 
-openDialog() {
-    if (!this.genStudioLoaded || !window.GenStudioExperienceSelector) {
-        console.error('GenStudioExperienceSelector not loaded yet. Please try again.');
-        if (this.resultRef) {
-            this.resultRef.textContent = 'GenStudio script not loaded yet. Please try again.';
+        if (!raw?.content) {
+            this.decodedHtml = '';
+            this.showToast('No content', 'Selected experience has no content.', 'warning');
+            return;
         }
-        return;
+        try {
+            this.decodedHtml = this.decodeBase64Utf8(raw.content);
+        } catch (e) {
+            this.decodedHtml = '';
+            this.showToast('Decode error', 'Failed to decode HTML content: ' + (e.message || e), 'error');
+        }
+    };
+
+    handleShowDecodedClick() {
+        this.showDecoded = !this.showDecoded;
     }
-    
-    window.GenStudioExperienceSelector.renderExperienceSelectorWithSUSI(
-        this.dialogRef,
-        {
-            imsOrg: 'C683509F655B5C760A495E7E@AdobeOrg', // Replace with your IMS Organization ID (press Ctrl+i in GenStudio to open User Data Debugger, then copy Current Org ID)
-            susiConfig: {
-                clientId: 'genstudio-sf-experienceselectormfe', // Provided by your Adobe support engineer during onboarding
-            },
-            customFilters: [
-                // Multiple array elements are combined with OR logic. Example filters:
-                // 'genstudio-channel:email',
-                // 'genstudio-externalTemplateId:two-pods',
-                // To combine with AND, use a single string:
-                // 'genstudio-channel:email AND genstudio-externalTemplateId:no-pod-duplicate-fields',
-            ],
-            isOpen: true,
-            onDismiss: () => this.dialogRef?.close(),
-            onSelectionConfirmed: this.onSelectionConfirmed
-        }
-    );
 
-    this.dialogRef?.showModal();
-}
+    handleShowPreviewClick() {
+        this.showPreview = !this.showPreview;
+    }
+
+    async handleCreateTemplateClick() {
+        if (!this._selectedRaw?.content) {
+            this.showToast('No content', 'Select an experience first.', 'warning');
+            return;
+        }
+        if (!this.decodedHtml) {
+            this.showToast('No decoded HTML', 'Could not decode content.', 'error');
+            return;
+        }
+        const raw = this._selectedRaw;
+        const subject = raw.experienceFields?.subject?.fieldValue ?? raw.experienceFields?.headline?.fieldValue ?? 'GenStudio Email';
+        const bodyText = raw.experienceFields?.body?.fieldValue ?? '';
+        const templateName = 'GenStudio Template';
+        const developerName = 'GenStudioTemplate' + Date.now();
+
+        this.isCreating = true;
+        try {
+            const templateId = await createEmailTemplate({
+                templateName,
+                developerName,
+                folderId: this.folderId,
+                subject,
+                html: this.decodedHtml,
+                bodyText
+            });
+            this.showToast('Success', 'Email template created: ' + templateId, 'success');
+        } catch (error) {
+            const msg = error?.body?.message ?? error?.message ?? String(error);
+            this.showToast('Error creating template', msg, 'error');
+        } finally {
+            this.isCreating = false;
+        }
+    }
+
+    decodeBase64Utf8(base64) {
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new TextDecoder('utf-8').decode(bytes);
+    }
+
+    showToast(title, message, variant) {
+        this.dispatchEvent(new ShowToastEvent({ title, message, variant }));
+    }
+
+    openDialog() {
+        if (!this.genStudioLoaded || !window.GenStudioExperienceSelector) {
+            this.loadError = 'GenStudio script not loaded yet. Please try again.';
+            return;
+        }
+        this.loadError = null;
+        window.GenStudioExperienceSelector.renderExperienceSelectorWithSUSI(
+            this.dialogRef,
+            {
+                imsOrg: 'C683509F655B5C760A495E7E@AdobeOrg',
+                susiConfig: { clientId: 'genstudio-sf-experienceselectormfe' },
+                customFilters: [],
+                isOpen: true,
+                onDismiss: () => this.dialogRef?.close(),
+                onSelectionConfirmed: this.onSelectionConfirmed
+            }
+        );
+        this.dialogRef?.showModal();
+    }
 }
