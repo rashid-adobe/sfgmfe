@@ -53,19 +53,6 @@ export default class Sfgsmfe extends LightningElement {
         if (!this.dialogRef) {
             this.dialogRef = this.template.querySelector('[data-id="dialog"]');
         }
-        if (this.showPreview && this.decodedHtml) {
-            const container = this.template.querySelector('[data-id="htmlPreviewContainer"]');
-            if (container) {
-                const iframe = document.createElement('iframe');
-                iframe.setAttribute('title', 'HTML Preview');
-                iframe.srcdoc = this.decodedHtml;
-                iframe.style.width = '100%';
-                iframe.style.minHeight = '300px';
-                iframe.style.border = 'none';
-                container.innerHTML = '';
-                container.appendChild(iframe);
-            }
-        }
     }
 
     onSelectionConfirmed = (experience) => {
@@ -94,7 +81,54 @@ export default class Sfgsmfe extends LightningElement {
     }
 
     handleShowPreviewClick() {
-        this.showPreview = !this.showPreview;
+        if (this.showPreview) {
+            this.showPreview = false;
+            return;
+        }
+        if (!this.decodedHtml) {
+            this.showToast('No HTML', 'No decoded HTML available to preview.', 'warning');
+            return;
+        }
+        this.showDecoded = false;
+        this.showPreview = true;
+        setTimeout(() => this._renderHtmlPreview(this.decodedHtml), 0);
+    }
+
+    _sanitizeHtml(unsafeHtml) {
+        if (!unsafeHtml) return '';
+        try {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(unsafeHtml, 'text/html');
+            doc.querySelectorAll('script, style').forEach((el) => el.remove());
+            const all = doc.querySelectorAll('*');
+            all.forEach((el) => {
+                [...el.attributes].forEach((attr) => {
+                    if (/^on/i.test(attr.name)) {
+                        el.removeAttribute(attr.name);
+                        return;
+                    }
+                    if ((attr.name === 'href' || attr.name === 'src') && /^\s*javascript:/i.test(attr.value)) {
+                        el.removeAttribute(attr.name);
+                        return;
+                    }
+                });
+            });
+            return doc.body ? doc.body.innerHTML : '';
+        } catch (e) {
+            console.error('_sanitizeHtml error', e);
+            return '';
+        }
+    }
+
+    _renderHtmlPreview(html) {
+        try {
+            const previewContainer = this.template.querySelector('[data-id="htmlPreviewContainer"]');
+            if (!previewContainer) return;
+            const sanitized = this._sanitizeHtml(html);
+            previewContainer.innerHTML = sanitized || '';
+        } catch (e) {
+            console.error('Failed to render HTML preview', e);
+        }
     }
 
     async handleCreateTemplateClick() {
@@ -109,7 +143,7 @@ export default class Sfgsmfe extends LightningElement {
         const raw = this._selectedRaw;
         const subject = raw.experienceFields?.subject?.fieldValue ?? raw.experienceFields?.headline?.fieldValue ?? 'GenStudio Email';
         const bodyText = raw.experienceFields?.body?.fieldValue ?? '';
-        const templateName = 'GenStudio Template';
+        const templateName = 'GenStudio Template'+ Date.now();
         const developerName = 'GenStudioTemplate' + Date.now();
 
         this.isCreating = true;
